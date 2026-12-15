@@ -69,7 +69,7 @@ jobs:
           dotnet run --project src/api/Nexus.Api -c Release --no-launch-profile > api.log 2>&1 &
           echo $! > api.pid
       - name: Smoke test
-        run: ./scripts/smoke-test.sh http://localhost:5080
+        run: bash ./scripts/smoke-test.sh http://localhost:5080
       - name: API log
         if: always()
         run: tail -n 200 api.log || true
