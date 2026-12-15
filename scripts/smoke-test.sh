@@ -58,7 +58,7 @@ expect "billing runs"               200 "$ADMIN" GET /api/billing/cycles
 expect "revenue assurance"          200 "$ADMIN" GET '/api/billing/revenue-assurance?top=10'
 expect "rating simulation"          200 "$ADMIN" POST /api/billing/rating/simulate '{"planId":2,"dataMb":180000,"voiceMinutes":0}'
 TOTAL=$(jq -r '.total // empty' /tmp/smoke-body.json)
-[ "$TOTAL" = "558.6" ] && pass "Fiber 200 with 180 GB costs 558.60 (480 + 10 overage + 14% VAT)" || fail "rating total was '$TOTAL', expected 558.6"
+awk -v t="$TOTAL" 'BEGIN { exit !(t == 558.6) }' && pass "Fiber 200 with 180 GB costs 558.60 (480 + 10 overage + 14% VAT)" || fail "rating total was '$TOTAL', expected 558.6"
 expect "noc dashboard"              200 "$ADMIN" GET /api/noc/dashboard
 expect "active incidents"           200 "$ADMIN" GET '/api/noc/incidents?activeOnly=true'
 expect "breached incidents"         200 "$ADMIN" GET '/api/noc/incidents?slaState=Breached'
