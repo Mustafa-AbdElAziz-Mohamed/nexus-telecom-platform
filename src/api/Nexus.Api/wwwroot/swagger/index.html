@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Nexus API - Swagger UI</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.17.14/swagger-ui.css" />
+  <style>
+    body { margin: 0; font-family: system-ui, sans-serif; }
+    .bar { display: flex; gap: .5rem; align-items: center; padding: .75rem 1rem; background: #14213d; color: #fff; flex-wrap: wrap; }
+    .bar input { padding: .4rem .6rem; border-radius: 4px; border: 0; min-width: 190px; }
+    .bar button { padding: .4rem .9rem; border-radius: 4px; border: 0; background: #fca311; color: #14213d; font-weight: 600; cursor: pointer; }
+    .bar span { font-size: .85rem; opacity: .85; }
+  </style>
+</head>
+<body>
+  <div class="bar">
+    <strong>Nexus API</strong>
+    <input id="email" value="admin@nexus.demo" aria-label="E-mail" />
+    <input id="password" type="password" value="Nexus@2026" aria-label="Password" />
+    <button id="login">Sign in</button>
+    <span id="status">Not signed in. Sign in to try the protected endpoints.</span>
+  </div>
+  <div id="swagger-ui"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.17.14/swagger-ui-bundle.js"></script>
+  <script>
+    var token = null;
+    SwaggerUIBundle({
+      url: '/openapi/v1.json',
+      dom_id: '#swagger-ui',
+      deepLinking: true,
+      // The bearer token obtained above is added to every "Try it out" request.
+      requestInterceptor: function (req) {
+        if (token) req.headers['Authorization'] = 'Bearer ' + token;
+        return req;
+      }
+    });
+
+    document.getElementById('login').addEventListener('click', async function () {
+      var status = document.getElementById('status');
+      try {
+        var res = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            email: document.getElementById('email').value,
+            password: document.getElementById('password').value
+          })
+        });
+        if (!res.ok) { status.textContent = 'Sign-in failed (' + res.status + ').'; token = null; return; }
+        var body = await res.json();
+        token = body.token;
+        status.textContent = 'Signed in as ' + body.user.email + ' (' + body.user.role + ').';
+      } catch (e) {
+        status.textContent = 'Could not reach the API.';
+      }
+    });
+  </script>
+</body>
+</html>

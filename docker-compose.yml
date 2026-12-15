@@ -1,0 +1,50 @@
+# One command to run everything:   docker compose up --build
+#   Web app        http://localhost:8080
+#   API + Swagger  http://localhost:5080/swagger
+# The first start creates the database and generates millions of demo rows (a few minutes).
+# SQL Server needs about 4 GB of RAM available to Docker.
+
+services:
+  db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    platform: linux/amd64
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: "Developer"
+      MSSQL_SA_PASSWORD: "${SA_PASSWORD:-Nexus#Dev2026!}"
+    ports:
+      - "1433:1433"
+    volumes:
+      - nexus-sql:/var/opt/mssql
+    restart: unless-stopped
+
+  api:
+    build:
+      context: .
+      dockerfile: src/api/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: "Production"
+      ConnectionStrings__Nexus: "Server=db,1433;Database=NexusTelecom;User Id=sa;Password=${SA_PASSWORD:-Nexus#Dev2026!};TrustServerCertificate=True;Encrypt=False"
+      Jwt__Key: "${JWT_KEY:-dev-only-change-this-secret-key-0123456789}"
+      Seed__Customers: "${SEED_CUSTOMERS:-250000}"
+      Seed__UsageRows: "${SEED_USAGE_ROWS:-10000000}"
+      Seed__Incidents: "${SEED_INCIDENTS:-60000}"
+      Seed__Tickets: "${SEED_TICKETS:-150000}"
+    depends_on:
+      - db
+    ports:
+      - "5080:8080"
+    restart: unless-stopped
+
+  web:
+    build:
+      context: .
+      dockerfile: src/web/Dockerfile
+    depends_on:
+      - api
+    ports:
+      - "8080:80"
+    restart: unless-stopped
+
+volumes:
+  nexus-sql:
