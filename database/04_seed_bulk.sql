@@ -376,7 +376,7 @@ UPDATE billing.Invoices SET PaidAt = SYSUTCDATETIME() WHERE PaidAt > SYSUTCDATET
 
 INSERT INTO billing.Payments (CustomerId, SubscriptionId, InvoiceId, PaymentType, Method, Amount, PaidAt)
 SELECT i.CustomerId, i.SubscriptionId, i.InvoiceId, 'Invoice',
-       CHOOSE(1 + (CHECKSUM(NEWID()) & 2147483647) % 4, 'Card', 'Fawry', 'Cash', 'Bank'),
+       COALESCE(CHOOSE(1 + (CHECKSUM(NEWID()) & 2147483647) % 4, 'Card', 'Fawry', 'Cash', 'Bank'), 'Card'),
        i.PaidAmount, i.PaidAt
 FROM billing.Invoices i
 WHERE i.Status = 'Paid';
@@ -384,8 +384,8 @@ WHERE i.Status = 'Paid';
 -- Prepaid wallet top-ups.
 INSERT INTO billing.Payments (CustomerId, SubscriptionId, InvoiceId, PaymentType, Method, Amount, PaidAt)
 SELECT s.CustomerId, s.SubscriptionId, NULL, 'TopUp',
-       CHOOSE(1 + (CHECKSUM(NEWID()) & 2147483647) % 3, 'Card', 'Fawry', 'Wallet'),
-       CHOOSE(1 + (CHECKSUM(NEWID()) & 2147483647) % 4, 50, 100, 200, 300),
+       COALESCE(CHOOSE(1 + (CHECKSUM(NEWID()) & 2147483647) % 3, 'Card', 'Fawry', 'Wallet'), 'Card'),
+       COALESCE(CHOOSE(1 + (CHECKSUM(NEWID()) & 2147483647) % 4, 50, 100, 200, 300), 50),
        DATEADD(MINUTE, -((CHECKSUM(NEWID()) & 2147483647) % (90 * 1440)), SYSUTCDATETIME())
 FROM crm.Subscriptions s
 JOIN crm.Plans p ON p.PlanId = s.PlanId
