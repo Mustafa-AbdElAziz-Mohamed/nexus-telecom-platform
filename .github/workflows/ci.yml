@@ -1,0 +1,75 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  api:
+    name: API build and unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet restore src/api/Nexus.sln
+      - run: dotnet build src/api/Nexus.sln --no-restore -c Release
+      - run: dotnet test src/api/Nexus.sln --no-build -c Release --logger "trx;LogFileName=results.trx"
+
+  web:
+    name: Web build and tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: src/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: src/web/package-lock.json
+      - run: npm ci
+      - run: npx ng test --watch=false
+      - run: npx ng build --configuration production
+
+  integration:
+    name: End-to-end (SQL Server + API)
+    runs-on: ubuntu-latest
+    needs: [api]
+    services:
+      mssql:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: "Y"
+          MSSQL_SA_PASSWORD: "Nexus#Dev2026!"
+        ports:
+          - 1433:1433
+    env:
+      ASPNETCORE_URLS: http://localhost:5080
+      ConnectionStrings__Nexus: "Server=localhost,1433;Database=NexusTelecom;User Id=sa;Password=Nexus#Dev2026!;TrustServerCertificate=True;Encrypt=False"
+      Jwt__Key: "ci-only-secret-key-0123456789-abcdefghij"
+      # A smaller data set keeps the pipeline fast; the SQL is identical to the full-size run.
+      Seed__Customers: "5000"
+      Seed__UsageRows: "300000"
+      Seed__Sites: "200"
+      Seed__FiberLines: "1000"
+      Seed__Incidents: "3000"
+      Seed__Tickets: "5000"
+      Seed__Accounts: "100"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Start the API
+        run: |
+          dotnet run --project src/api/Nexus.Api -c Release --no-launch-profile > api.log 2>&1 &
+          echo $! > api.pid
+      - name: Smoke test
+        run: ./scripts/smoke-test.sh http://localhost:5080
+      - name: API log
+        if: always()
+        run: tail -n 200 api.log || true
